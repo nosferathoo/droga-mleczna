@@ -7,7 +7,7 @@
 #pad button{height:52px;border-radius:12px;border:1px solid #fff3;background:#ffffff14;color:#cfe;font:600 16px system-ui;-webkit-user-select:none;user-select:none}
 #pad button:active{background:#ffffff33}
 @media (pointer:coarse){#pad{display:grid}#hud{font-size:10px;right:200px}}</style></head>
-<body><canvas id="c" tabindex="0"></canvas><div id="hud">Kliknij, potem: WSAD przesuwanie · Q przybliż · E oddal · Shift szybciej · R reset<br>Na podstawie ilustracji: Pablo Carlos Budassi, CC BY 4.0 (zmienione)</div>
+<body><canvas id="c" tabindex="0"></canvas><div id="hud">Przeciągnij myszą = przesuwanie · kółko = zoom · WSAD / Q / E / Shift / R<br>Na podstawie ilustracji: Pablo Carlos Budassi, CC BY 4.0 (zmienione)</div>
 <div id="msg" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#9ab4ff;font:15px system-ui,sans-serif;text-align:center;padding:20px;pointer-events:none">Ładowanie…</div>
 <div id="pad"><button data-k="81">+</button><button data-k="87">▲</button><button data-k="69">−</button><button data-k="65">◀</button><button data-k="83">▼</button><button data-k="68">▶</button></div>
 <script id="img" type="x-shader">// ===================== IMAGE =====================
@@ -317,7 +317,18 @@ function loop(now){
  gl.useProgram(pI);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);
  gl.uniform3f(U.iResolution,W,H,1);gl.uniform1f(U.iTime,t);gl.uniform1f(U.iTimeDelta,dt);gl.uniform1i(U.iFrame,frame);gl.uniform1i(U.iChannel0,0);gl.uniform1i(U.iChannel1,1);
  gl.drawArrays(gl.TRIANGLES,0,3);frame++;requestAnimationFrame(loop);}
-cv.focus();cv.addEventListener('pointerdown',()=>cv.focus());
+// mysz: przeciąganie lewym przyciskiem = przesuwanie, kółko = zoom do kursora
+const scl=()=>1/(cv.clientHeight*0.97*Math.exp(cam[2]));
+let drag=null;
+cv.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;cv.focus();drag={id:e.pointerId,x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing';});
+cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const s=scl();cam[0]-=(e.clientX-drag.x)*s;cam[1]+=(e.clientY-drag.y)*s;drag.x=e.clientX;drag.y=e.clientY;});
+for(const ev of ['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(ev,e=>{if(drag&&e.pointerId===drag.id){drag=null;cv.style.cursor='grab';}});
+cv.addEventListener('wheel',e=>{e.preventDefault();
+ const d=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?cv.clientHeight:1);
+ const r=cv.getBoundingClientRect(),qx=(e.clientX-r.left-r.width/2)/r.height,qy=(r.height/2-(e.clientY-r.top))/r.height;
+ const z0=Math.exp(cam[2]);cam[2]=Math.min(9,Math.max(-1.6,cam[2]-d*0.0015));const z1=Math.exp(cam[2]);
+ cam[0]+=qx/0.97*(1/z0-1/z1);cam[1]+=qy/0.97*(1/z0-1/z1);},{passive:false});
+cv.style.cursor='grab';cv.focus();
 for(const b of document.querySelectorAll('#pad button')){const k=+b.dataset.k;
  b.addEventListener('pointerdown',e=>{e.preventDefault();kb[k]=1;b.setPointerCapture(e.pointerId);});
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>{kb[k]=0;});}
